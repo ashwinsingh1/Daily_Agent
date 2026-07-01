@@ -1326,9 +1326,13 @@
 
   function renderEvents(events) {
     return `<div class="event-list">${events.map(e => {
-      const start = e.start ? String(e.start).slice(11, 16) : '';
-      const end = e.end ? String(e.end).slice(11, 16) : '';
-      const timeLabel = e.all_day ? 'All Day' : (start + (end ? ' – ' + end : ''));
+      const startDt = e.start ? new Date(e.start) : null;
+      const endDt   = e.end   ? new Date(e.end)   : null;
+      const fmtTime = dt => dt ? dt.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' }) : '';
+      const fmtDate = dt => dt ? dt.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : '';
+      const timeLabel = e.all_day
+        ? `All Day – ${fmtDate(startDt)}`
+        : `${fmtDate(startDt)}  ${fmtTime(startDt)}${endDt ? ' – ' + fmtTime(endDt) : ''}`;
       return `
         <div class="event-item">
           <div class="event-time">${timeLabel}</div>
