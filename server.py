@@ -33,6 +33,15 @@ if os.path.isdir(assets_dir):
 
 # ── Pydantic models ──────────────────────────────────────────
 
+class TeamsWebhookSave(BaseModel):
+    name: str
+    url: str
+
+class TeamsWebhookSend(BaseModel):
+    name: str
+    message: str
+    title: str = ""
+
 class TodoCreate(BaseModel):
     title: str
     priority: str = "normal"
@@ -179,6 +188,45 @@ def upcoming_events(days: int = 7):
     try:
         from calendar_reader import get_upcoming_events
         return get_upcoming_events(days=days)
+    except Exception as e:
+        raise HTTPException(500, detail=str(e))
+
+
+# ── Teams Webhooks ────────────────────────────────────────────
+
+@app.get("/api/teams/webhooks")
+def teams_get_webhooks():
+    from teams_messenger import get_saved_webhooks
+    webhooks = get_saved_webhooks()
+    return [{"name": k, "url": v} for k, v in webhooks.items()]
+
+@app.post("/api/teams/webhooks")
+def teams_save_webhook(data: TeamsWebhookSave):
+    try:
+        from teams_messenger import save_webhook
+        save_webhook(data.name, data.url)
+        return {"ok": True}
+    except Exception as e:
+        raise HTTPException(500, detail=str(e))
+
+@app.delete("/api/teams/webhooks/{name}")
+def teams_delete_webhook(name: str):
+    from teams_messenger import delete_webhook
+    if not delete_webhook(name):
+        raise HTTPException(404, detail="Webhook not found")
+    return {"ok": True}
+
+@app.post("/api/teams/send")
+def teams_send(data: TeamsWebhookSend):
+    try:
+        from teams_messenger import get_saved_webhooks, send_message
+        webhooks = get_saved_webhooks()
+        if data.name not in webhooks:
+            raise HTTPException(404, detail="Webhook not found")
+        send_message(webhooks[data.name], data.message, title=data.title)
+        return {"ok": True}
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(500, detail=str(e))
 

@@ -44,6 +44,18 @@ def save_webhook(name: str, url: str) -> None:
     _save_config(config)
 
 
+def delete_webhook(name: str) -> bool:
+    """Remove a saved webhook by name. Returns True if it existed."""
+    config = _load_config()
+    webhooks = config.get("webhooks", {})
+    if name not in webhooks:
+        return False
+    del webhooks[name]
+    config["webhooks"] = webhooks
+    _save_config(config)
+    return True
+
+
 def send_message(webhook_url: str, message: str, title: str = "") -> bool:
     """
     Send a plain-text message to a Teams channel via an Incoming Webhook URL.

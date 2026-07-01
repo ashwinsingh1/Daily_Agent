@@ -498,6 +498,48 @@
   .event-subject { font-size: 14px; font-weight: 600; margin-bottom: 4px; }
   .event-details { font-size: 12px; color: var(--muted); display: flex; gap: 12px; flex-wrap: wrap; }
 
+  /* ── Teams ── */
+  .teams-layout { display: grid; grid-template-columns: 260px 1fr; gap: 16px; align-items: start; }
+  .chat-list { display: flex; flex-direction: column; gap: 4px; }
+  .chat-item {
+    display: flex; flex-direction: column; gap: 3px;
+    padding: 12px 14px; border-radius: var(--radius-sm);
+    cursor: pointer; border: 1px solid transparent;
+    transition: all .15s;
+  }
+  .chat-item:hover { background: var(--surface2); }
+  .chat-item.active { background: rgba(15,98,254,.08); border-color: rgba(15,98,254,.25); }
+  .chat-name { font-size: 13px; font-weight: 600; color: var(--text); }
+  .chat-preview { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 220px; }
+  .chat-time { font-size: 11px; color: var(--muted); }
+  .msg-list { display: flex; flex-direction: column; gap: 10px; }
+  .msg-item {
+    background: var(--surface2); border: 1px solid var(--border);
+    border-radius: var(--radius-sm); padding: 12px 16px;
+  }
+  .msg-header { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+  .msg-sender { font-size: 13px; font-weight: 600; }
+  .msg-time { font-size: 11px; color: var(--muted); margin-left: auto; }
+  .msg-body { font-size: 13px; color: var(--text); line-height: 1.6; word-break: break-word; }
+  .msg-body p { margin: 0; }
+  .mention-badge {
+    display: inline-block; font-size: 10px; font-weight: 700;
+    background: var(--accent); color: #fff;
+    padding: 1px 7px; border-radius: 10px; margin-left: 6px;
+  }
+  .teams-send-bar {
+    display: flex; gap: 8px; align-items: flex-end;
+    border-top: 1px solid var(--border); padding-top: 14px; margin-top: 14px;
+  }
+  .teams-setup-box {
+    background: var(--surface2); border: 1px solid var(--border);
+    border-radius: var(--radius-sm); padding: 20px 24px;
+    display: flex; flex-direction: column; gap: 12px;
+  }
+  @media (max-width: 960px) {
+    .teams-layout { grid-template-columns: 1fr; }
+  }
+
   /* ── Section tabs ── */
   .tabs { display: flex; gap: 4px; background: var(--surface2); padding: 4px; border-radius: var(--radius-sm); width: fit-content; }
   .tab {
@@ -638,6 +680,12 @@
       <span class="nav-icon">&#128197;</span> Meetings
       <span class="nav-badge" id="badge-events" style="background:var(--accent2);color:#fff">0</span>
     </div>
+
+    <div class="sidebar-label">Teams</div>
+    <div class="nav-item" data-nav="teams" onclick="showPage('teams', this)">
+      <span class="nav-icon">&#128172;</span> Chats
+      <span class="nav-badge" id="badge-mentions" style="background:var(--accent);color:#fff;display:none">0</span>
+    </div>
   </nav>
 
   <!-- Main -->
@@ -652,7 +700,7 @@
               <img class="hero-brand-logo" src="assets/download.jpg" alt="IBM Bob logo" />
               <div class="hero-brand-copy">
                 <div class="hero-brand-eyebrow">IBM Bob Workspace</div>
-                <div class="page-title glow-purple">Good Morning &#9728;</div>
+                <div class="page-title glow-purple" id="greeting-heading">Good Morning &#9728;</div>
                 <div class="page-sub" id="briefing-date">Loading...</div>
               </div>
             </div>
@@ -797,6 +845,74 @@
       <div id="calendar-list"><div class="loading"><div class="spinner"></div>Loading...</div></div>
     </div>
 
+    <!-- TEAMS PAGE -->
+    <div class="page" id="page-teams">
+      <div class="page-header">
+        <div>
+          <div class="page-title">Teams</div>
+          <div class="page-sub">Send messages to Teams channels via Incoming Webhooks</div>
+        </div>
+        <div class="tabs">
+          <div class="tab active" onclick="setTeamsTab('send', this)">Send Message</div>
+          <div class="tab" onclick="setTeamsTab('webhooks', this)">Manage Webhooks</div>
+        </div>
+      </div>
+
+      <!-- Send tab -->
+      <div id="teams-tab-send">
+        <div class="card">
+          <div style="font-size:15px;font-weight:600;margin-bottom:16px">Post to a Teams Channel</div>
+          <div class="compose-form">
+            <div class="compose-field">
+              <div class="compose-label">Channel (Webhook)</div>
+              <select id="teams-send-webhook" class="input"></select>
+            </div>
+            <div class="compose-field">
+              <div class="compose-label">Title <span style="font-weight:400;text-transform:none">(optional)</span></div>
+              <input id="teams-send-title" class="input" placeholder="e.g. Daily Update" />
+            </div>
+            <div class="compose-field">
+              <div class="compose-label">Message</div>
+              <textarea id="teams-send-message" class="input" placeholder="Type your message..."></textarea>
+            </div>
+            <div style="display:flex;justify-content:flex-end">
+              <button class="btn btn-primary" onclick="sendTeamsWebhookMessage()">Send to Teams</button>
+            </div>
+          </div>
+          <div id="teams-no-webhooks" style="display:none;margin-top:16px">
+            <div class="empty">No webhooks saved yet. Go to <strong>Manage Webhooks</strong> tab to add one.</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Manage Webhooks tab -->
+      <div id="teams-tab-webhooks" style="display:none">
+        <div class="card">
+          <div style="font-size:15px;font-weight:600;margin-bottom:6px">Saved Webhooks</div>
+          <div style="font-size:13px;color:var(--muted);margin-bottom:16px">
+            To get a webhook URL: In Teams, open a channel → ··· → Connectors → Incoming Webhook → Configure → Create → Copy URL.
+          </div>
+          <div id="teams-webhook-list" style="margin-bottom:20px"></div>
+          <div style="border-top:1px solid var(--border);padding-top:16px">
+            <div style="font-size:13px;font-weight:600;margin-bottom:10px">Add New Webhook</div>
+            <div class="compose-form">
+              <div class="compose-field">
+                <div class="compose-label">Channel name</div>
+                <input id="teams-wh-name" class="input" placeholder="e.g. General, My Team" />
+              </div>
+              <div class="compose-field">
+                <div class="compose-label">Webhook URL</div>
+                <input id="teams-wh-url" class="input" placeholder="https://ibm.webhook.office.com/..." />
+              </div>
+              <div style="display:flex;justify-content:flex-end">
+                <button class="btn btn-primary" onclick="addTeamsWebhook()">Save Webhook</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
   </main>
 </div>
 
@@ -890,6 +1006,7 @@
     if (name === 'todos') loadTodos();
     if (name === 'emails') loadEmails();
     if (name === 'calendar') loadCalendar();
+    if (name === 'teams') loadTeamsPage();
   }
 
   function openTasksFromHero() {
@@ -1386,7 +1503,105 @@
     toast('Refreshed!');
   }
 
+  // ── Teams Webhooks ─────────────────────────────────────────
+  let teamsWebhooks = [];
+
+  async function loadTeamsPage() {
+    try {
+      teamsWebhooks = await apiFetch('/teams/webhooks');
+      renderTeamsSendDropdown();
+      renderTeamsWebhookList();
+    } catch(e) {
+      toast('Could not load webhooks: ' + e.message, 'error');
+    }
+  }
+
+  function renderTeamsSendDropdown() {
+    const sel = document.getElementById('teams-send-webhook');
+    const noWh = document.getElementById('teams-no-webhooks');
+    if (!teamsWebhooks.length) {
+      sel.style.display = 'none';
+      noWh.style.display = 'block';
+      return;
+    }
+    noWh.style.display = 'none';
+    sel.style.display = '';
+    sel.innerHTML = teamsWebhooks.map(w => `<option value="${escAttr(w.name)}">${escHtml(w.name)}</option>`).join('');
+  }
+
+  function renderTeamsWebhookList() {
+    const el = document.getElementById('teams-webhook-list');
+    if (!teamsWebhooks.length) {
+      el.innerHTML = '<div class="empty" style="padding:12px 0">No webhooks saved yet.</div>';
+      return;
+    }
+    el.innerHTML = teamsWebhooks.map(w => `
+      <div style="display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--border)">
+        <div style="flex:1">
+          <div style="font-size:13px;font-weight:600">${escHtml(w.name)}</div>
+          <div style="font-size:11px;color:var(--muted);word-break:break-all">${escHtml(w.url.substring(0,60))}...</div>
+        </div>
+        <button class="btn btn-ghost" style="font-size:12px;padding:4px 10px;color:var(--danger)" onclick="deleteTeamsWebhook('${escAttr(w.name)}')">Remove</button>
+      </div>`).join('');
+  }
+
+  async function addTeamsWebhook() {
+    const name = document.getElementById('teams-wh-name').value.trim();
+    const url  = document.getElementById('teams-wh-url').value.trim();
+    if (!name || !url) { toast('Both name and URL are required.', 'error'); return; }
+    if (!url.startsWith('https://')) { toast('URL must start with https://', 'error'); return; }
+    try {
+      await apiFetch('/teams/webhooks', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ name, url }) });
+      document.getElementById('teams-wh-name').value = '';
+      document.getElementById('teams-wh-url').value = '';
+      toast('Webhook saved!', 'success');
+      await loadTeamsPage();
+    } catch(e) { toast(e.message, 'error'); }
+  }
+
+  async function deleteTeamsWebhook(name) {
+    try {
+      await apiFetch(`/teams/webhooks/${encodeURIComponent(name)}`, { method: 'DELETE' });
+      toast('Webhook removed.', 'success');
+      await loadTeamsPage();
+    } catch(e) { toast(e.message, 'error'); }
+  }
+
+  async function sendTeamsWebhookMessage() {
+    const name    = document.getElementById('teams-send-webhook').value;
+    const title   = document.getElementById('teams-send-title').value.trim();
+    const message = document.getElementById('teams-send-message').value.trim();
+    if (!name) { toast('Please select a channel.', 'error'); return; }
+    if (!message) { toast('Message cannot be empty.', 'error'); return; }
+    try {
+      await apiFetch('/teams/send', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ name, message, title }) });
+      document.getElementById('teams-send-message').value = '';
+      document.getElementById('teams-send-title').value = '';
+      toast('Message sent to Teams!', 'success');
+    } catch(e) { toast(e.message, 'error'); }
+  }
+
+  function setTeamsTab(tab, el) {
+    ['send','webhooks'].forEach(t => {
+      document.getElementById('teams-tab-' + t).style.display = t === tab ? 'block' : 'none';
+    });
+    document.querySelectorAll('#page-teams .tab').forEach(t => t.classList.remove('active'));
+    el.classList.add('active');
+  }
+
+  // ── Greeting ───────────────────────────────────────────────
+  function setGreeting() {
+    const h = new Date().getHours();
+    let text, icon;
+    if (h < 12)      { text = 'Good Morning';   icon = '☀️'; }
+    else if (h < 17) { text = 'Good Afternoon'; icon = '🌤️'; }
+    else if (h < 21) { text = 'Good Evening';   icon = '🌆'; }
+    else             { text = 'Good Night';      icon = '🌙'; }
+    document.getElementById('greeting-heading').textContent = text + ' ' + icon;
+  }
+
   // ── Init ───────────────────────────────────────────────────
+  setGreeting();
   loadBriefing();
 </script>
 </body>

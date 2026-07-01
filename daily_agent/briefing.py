@@ -17,7 +17,18 @@ def generate_briefing() -> dict:
       - today_events   : list of today's calendar events
       - summary_text   : plain-English summary string
     """
-    today = datetime.now().strftime("%A, %B %d %Y — %I:%M %p")
+    now = datetime.now()
+    today = now.strftime("%A, %B %d %Y — %I:%M %p")
+    hour = now.hour
+    if hour < 12:
+        greeting = "Good morning"
+    elif hour < 17:
+        greeting = "Good afternoon"
+    elif hour < 21:
+        greeting = "Good evening"
+    else:
+        greeting = "Good night"
+
     todos = pending_todos()
 
     emails = []
@@ -43,7 +54,7 @@ def generate_briefing() -> dict:
         calendar_error = "Outlook not available."
 
     lines: list[str] = []
-    lines.append(f"Good morning! Here is your daily briefing for {today}.\n")
+    lines.append(f"{greeting}! Here is your daily briefing for {today}.\n")
 
     # ── Calendar ──
     lines.append("--- TODAY'S MEETINGS ---")
