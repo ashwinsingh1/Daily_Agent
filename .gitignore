@@ -25,3 +25,4 @@ Thumbs.db
 
 # Init file
 .init
+daily_agent/teams_token.json
