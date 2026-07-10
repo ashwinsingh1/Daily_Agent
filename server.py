@@ -33,6 +33,17 @@ if os.path.isdir(assets_dir):
 
 # ── Pydantic models ──────────────────────────────────────────
 
+class SlackTokenSave(BaseModel):
+    token: str
+
+class SlackChannelMessage(BaseModel):
+    channel_id: str
+    message: str
+
+class SlackDMMessage(BaseModel):
+    user_id: str
+    message: str
+
 class TeamsWebhookSave(BaseModel):
     name: str
     url: str
@@ -227,6 +238,64 @@ def teams_send(data: TeamsWebhookSend):
         return {"ok": True}
     except HTTPException:
         raise
+    except Exception as e:
+        raise HTTPException(500, detail=str(e))
+
+
+# ── Slack ─────────────────────────────────────────────────────
+
+@app.get("/api/slack/status")
+def slack_status():
+    from slack_messenger import is_configured, test_auth, get_token
+    if not is_configured():
+        return {"configured": False}
+    try:
+        info = test_auth()
+        return {"configured": True, **info}
+    except Exception as e:
+        return {"configured": False, "error": str(e)}
+
+@app.post("/api/slack/setup")
+def slack_setup(data: SlackTokenSave):
+    try:
+        from slack_messenger import save_token, test_auth
+        save_token(data.token)
+        info = test_auth()
+        return {"ok": True, **info}
+    except Exception as e:
+        raise HTTPException(500, detail=str(e))
+
+@app.get("/api/slack/channels")
+def slack_channels():
+    try:
+        from slack_messenger import list_channels
+        return list_channels()
+    except Exception as e:
+        raise HTTPException(500, detail=str(e))
+
+@app.get("/api/slack/users")
+def slack_users():
+    try:
+        from slack_messenger import list_users
+        return list_users()
+    except Exception as e:
+        raise HTTPException(500, detail=str(e))
+
+@app.post("/api/slack/send/channel")
+def slack_send_channel(data: SlackChannelMessage):
+    try:
+        from slack_messenger import send_channel_message
+        send_channel_message(data.channel_id, data.message)
+        return {"ok": True}
+    except Exception as e:
+        raise HTTPException(500, detail=str(e))
+
+@app.post("/api/slack/send/dm")
+def slack_send_dm(data: SlackDMMessage):
+    try:
+        from slack_messenger import send_dm
+        send_dm(data.user_id, data.message)
+        return {"ok": True}
     except Exception as e:
         raise HTTPException(500, detail=str(e))
 

@@ -498,6 +498,28 @@
   .event-subject { font-size: 14px; font-weight: 600; margin-bottom: 4px; }
   .event-details { font-size: 12px; color: var(--muted); display: flex; gap: 12px; flex-wrap: wrap; }
 
+  /* ── Slack ── */
+  .slack-tabs { display: flex; gap: 4px; margin-bottom: 16px; }
+  .user-result-item {
+    display: flex; align-items: center; gap: 10px;
+    padding: 8px 12px; border-radius: var(--radius-sm);
+    cursor: pointer; border: 1px solid var(--border);
+    transition: all .15s;
+  }
+  .user-result-item:hover { background: var(--surface2); }
+  .user-avatar {
+    width: 32px; height: 32px; border-radius: 50%;
+    background: var(--accent2); color: #fff;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 13px; font-weight: 700; flex-shrink: 0;
+  }
+  .slack-connected {
+    display: flex; align-items: center; gap: 10px;
+    padding: 10px 14px; background: rgba(25,128,56,.08);
+    border: 1px solid rgba(25,128,56,.25); border-radius: var(--radius-sm);
+    font-size: 13px; color: var(--success); font-weight: 600; margin-bottom: 16px;
+  }
+
   /* ── Teams ── */
   .teams-layout { display: grid; grid-template-columns: 260px 1fr; gap: 16px; align-items: start; }
   .chat-list { display: flex; flex-direction: column; gap: 4px; }
@@ -683,8 +705,12 @@
 
     <div class="sidebar-label">Teams</div>
     <div class="nav-item" data-nav="teams" onclick="showPage('teams', this)">
-      <span class="nav-icon">&#128172;</span> Chats
-      <span class="nav-badge" id="badge-mentions" style="background:var(--accent);color:#fff;display:none">0</span>
+      <span class="nav-icon">&#128172;</span> Teams
+    </div>
+
+    <div class="sidebar-label">Slack</div>
+    <div class="nav-item" data-nav="slack" onclick="showPage('slack', this)">
+      <span class="nav-icon">&#35;</span> Slack
     </div>
   </nav>
 
@@ -913,6 +939,113 @@
       </div>
     </div>
 
+    <!-- SLACK PAGE -->
+    <div class="page" id="page-slack">
+      <div class="page-header">
+        <div>
+          <div class="page-title">Slack</div>
+          <div class="page-sub">Send messages to channels and teammates</div>
+        </div>
+        <div class="tabs">
+          <div class="tab active" onclick="setSlackTab('channel', this)">Channel Message</div>
+          <div class="tab" onclick="setSlackTab('dm', this)">Direct Message</div>
+          <div class="tab" onclick="setSlackTab('setup', this)">Setup</div>
+        </div>
+      </div>
+
+      <!-- Channel message tab -->
+      <div id="slack-tab-channel">
+        <div id="slack-not-configured-ch" style="display:none">
+          <div class="empty">Slack not connected. Go to <strong>Setup</strong> tab to add your Bot Token.</div>
+        </div>
+        <div id="slack-channel-form" style="display:none">
+          <div class="card">
+            <div style="font-size:15px;font-weight:600;margin-bottom:16px">Post to a Channel</div>
+            <div class="compose-form">
+              <div class="compose-field">
+                <div class="compose-label">Channel</div>
+                <div style="display:flex;gap:8px">
+                  <input id="slack-ch-search" class="input input-grow" placeholder="Search channels..." oninput="filterSlackChannels()" />
+                </div>
+                <div id="slack-ch-results" style="margin-top:6px;max-height:180px;overflow-y:auto;display:flex;flex-direction:column;gap:4px"></div>
+                <div id="slack-ch-selected" style="display:none;margin-top:6px;padding:8px 12px;background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius-sm);font-size:13px;font-weight:600"></div>
+              </div>
+              <div class="compose-field">
+                <div class="compose-label">Message</div>
+                <textarea id="slack-ch-message" class="input" placeholder="Type your message..."></textarea>
+              </div>
+              <div style="display:flex;justify-content:flex-end">
+                <button class="btn btn-primary" onclick="sendSlackChannel()">Send to Channel</button>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="loading" id="slack-ch-loading"><div class="spinner"></div>Loading channels...</div>
+      </div>
+
+      <!-- DM tab -->
+      <div id="slack-tab-dm" style="display:none">
+        <div id="slack-not-configured-dm" style="display:none">
+          <div class="empty">Slack not connected. Go to <strong>Setup</strong> tab to add your Bot Token.</div>
+        </div>
+        <div id="slack-dm-form" style="display:none">
+          <div class="card">
+            <div style="font-size:15px;font-weight:600;margin-bottom:16px">Send a Direct Message</div>
+            <div class="compose-form">
+              <div class="compose-field">
+                <div class="compose-label">To</div>
+                <input id="slack-dm-search" class="input" placeholder="Search people..." oninput="filterSlackUsers()" />
+                <div id="slack-dm-results" style="margin-top:6px;max-height:180px;overflow-y:auto;display:flex;flex-direction:column;gap:4px"></div>
+                <div id="slack-dm-selected" style="display:none;margin-top:6px;padding:8px 12px;background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius-sm);font-size:13px;font-weight:600"></div>
+              </div>
+              <div class="compose-field">
+                <div class="compose-label">Message</div>
+                <textarea id="slack-dm-message" class="input" placeholder="Type your message..."></textarea>
+              </div>
+              <div style="display:flex;justify-content:flex-end">
+                <button class="btn btn-primary" onclick="sendSlackDM()">Send DM</button>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="loading" id="slack-dm-loading" style="display:none"><div class="spinner"></div>Loading users...</div>
+      </div>
+
+      <!-- Setup tab -->
+      <div id="slack-tab-setup" style="display:none">
+        <div class="card">
+          <div id="slack-setup-connected" style="display:none">
+            <div class="slack-connected">&#10003; Connected to Slack — <span id="slack-workspace-name"></span> as <span id="slack-bot-name"></span></div>
+            <button class="btn btn-ghost" onclick="slackDisconnect()">Disconnect</button>
+          </div>
+          <div id="slack-setup-form">
+            <div style="font-size:15px;font-weight:600;margin-bottom:6px">Connect Slack</div>
+            <div style="font-size:13px;color:var(--muted);margin-bottom:20px">Create a Slack app and paste the Bot Token below.</div>
+            <div class="teams-setup-box" style="margin-bottom:20px">
+              <div style="font-size:12px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px">Steps</div>
+              <ol style="font-size:13px;color:var(--muted);padding-left:18px;line-height:2.2">
+                <li>Go to <a href="https://api.slack.com/apps" target="_blank" style="color:var(--accent)">api.slack.com/apps</a> → <strong>Create New App</strong> → From scratch</li>
+                <li>Name it "Daily Agent", pick your workspace → Create App</li>
+                <li>Left sidebar → <strong>OAuth &amp; Permissions</strong> → Bot Token Scopes → Add:<br>
+                  <code>chat:write</code>&nbsp; <code>channels:read</code>&nbsp; <code>groups:read</code>&nbsp; <code>users:read</code>&nbsp; <code>im:write</code></li>
+                <li>Click <strong>Install to Workspace</strong> → Allow</li>
+                <li>Copy the <strong>Bot User OAuth Token</strong> (starts with <code>xoxb-</code>)</li>
+              </ol>
+            </div>
+            <div class="compose-form">
+              <div class="compose-field">
+                <div class="compose-label">Bot Token</div>
+                <input id="slack-token-input" class="input" type="password" placeholder="xoxb-..." />
+              </div>
+              <div style="display:flex;justify-content:flex-end">
+                <button class="btn btn-primary" onclick="saveSlackToken()">Save &amp; Connect</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
   </main>
 </div>
 
@@ -1007,6 +1140,7 @@
     if (name === 'emails') loadEmails();
     if (name === 'calendar') loadCalendar();
     if (name === 'teams') loadTeamsPage();
+    if (name === 'slack') loadSlackPage();
   }
 
   function openTasksFromHero() {
@@ -1588,6 +1722,180 @@
     document.querySelectorAll('#page-teams .tab').forEach(t => t.classList.remove('active'));
     el.classList.add('active');
   }
+
+
+  // ── Slack ──────────────────────────────────────────────────
+  let slackChannels = [];
+  let slackUsers    = [];
+  let slackSelChannelId   = null;
+  let slackSelChannelName = '';
+  let slackSelUserId      = null;
+  let slackSelUserName    = '';
+
+  async function loadSlackPage() {
+    const status = await apiFetch('/slack/status').catch(() => ({ configured: false }));
+    if (!status.configured) {
+      document.getElementById('slack-not-configured-ch').style.display = 'block';
+      document.getElementById('slack-channel-form').style.display      = 'none';
+      document.getElementById('slack-ch-loading').style.display        = 'none';
+      document.getElementById('slack-not-configured-dm').style.display = 'block';
+      document.getElementById('slack-dm-form').style.display           = 'none';
+      return;
+    }
+    document.getElementById('slack-not-configured-ch').style.display = 'none';
+    document.getElementById('slack-not-configured-dm').style.display = 'none';
+    loadSlackChannels();
+    loadSlackUsers();
+  }
+
+  async function loadSlackChannels() {
+    document.getElementById('slack-ch-loading').style.display = 'flex';
+    document.getElementById('slack-channel-form').style.display = 'none';
+    try {
+      slackChannels = await apiFetch('/slack/channels');
+      document.getElementById('slack-ch-loading').style.display = 'none';
+      document.getElementById('slack-channel-form').style.display = 'block';
+      filterSlackChannels();
+    } catch(e) {
+      document.getElementById('slack-ch-loading').innerHTML = `<div class="empty">${escHtml(e.message)}</div>`;
+    }
+  }
+
+  async function loadSlackUsers() {
+    document.getElementById('slack-dm-loading').style.display = 'flex';
+    try {
+      slackUsers = await apiFetch('/slack/users');
+      document.getElementById('slack-dm-loading').style.display = 'none';
+      document.getElementById('slack-dm-form').style.display = 'block';
+      filterSlackUsers();
+    } catch(e) {
+      document.getElementById('slack-dm-loading').innerHTML = `<div class="empty">${escHtml(e.message)}</div>`;
+    }
+  }
+
+  function filterSlackChannels() {
+    const q   = (document.getElementById('slack-ch-search').value || '').toLowerCase();
+    const el  = document.getElementById('slack-ch-results');
+    const filtered = slackChannels.filter(c => c.name.toLowerCase().includes(q)).slice(0, 20);
+    if (!filtered.length) { el.innerHTML = '<div style="font-size:12px;color:var(--muted);padding:4px">No channels found.</div>'; return; }
+    el.innerHTML = filtered.map(c => `
+      <div class="user-result-item" onclick="selectSlackChannel('${escAttr(c.id)}','${escAttr(c.name)}')">
+        <div class="user-avatar" style="background:var(--accent);font-size:11px">#</div>
+        <div>
+          <div style="font-size:13px;font-weight:600">#${escHtml(c.name)}</div>
+          ${c.topic ? `<div style="font-size:11px;color:var(--muted)">${escHtml(c.topic.substring(0,60))}</div>` : ''}
+        </div>
+      </div>`).join('');
+  }
+
+  function selectSlackChannel(id, name) {
+    slackSelChannelId   = id;
+    slackSelChannelName = name;
+    document.getElementById('slack-ch-results').innerHTML = '';
+    document.getElementById('slack-ch-search').value = '';
+    const sel = document.getElementById('slack-ch-selected');
+    sel.textContent = '# ' + name;
+    sel.style.display = 'block';
+  }
+
+  function filterSlackUsers() {
+    const q   = (document.getElementById('slack-dm-search').value || '').toLowerCase();
+    const el  = document.getElementById('slack-dm-results');
+    const filtered = slackUsers.filter(u =>
+      u.display_name.toLowerCase().includes(q) || u.real_name.toLowerCase().includes(q) || u.email.toLowerCase().includes(q)
+    ).slice(0, 20);
+    if (!filtered.length) { el.innerHTML = '<div style="font-size:12px;color:var(--muted);padding:4px">No users found.</div>'; return; }
+    el.innerHTML = filtered.map(u => `
+      <div class="user-result-item" onclick="selectSlackUser('${escAttr(u.id)}','${escAttr(u.display_name)}')">
+        <div class="user-avatar">${escHtml((u.display_name||'?')[0].toUpperCase())}</div>
+        <div>
+          <div style="font-size:13px;font-weight:600">${escHtml(u.display_name)}</div>
+          ${u.email ? `<div style="font-size:11px;color:var(--muted)">${escHtml(u.email)}</div>` : ''}
+        </div>
+      </div>`).join('');
+  }
+
+  function selectSlackUser(id, name) {
+    slackSelUserId   = id;
+    slackSelUserName = name;
+    document.getElementById('slack-dm-results').innerHTML = '';
+    document.getElementById('slack-dm-search').value = '';
+    const sel = document.getElementById('slack-dm-selected');
+    sel.textContent = name;
+    sel.style.display = 'block';
+  }
+
+  async function sendSlackChannel() {
+    if (!slackSelChannelId) { toast('Please select a channel first.', 'error'); return; }
+    const msg = document.getElementById('slack-ch-message').value.trim();
+    if (!msg) { toast('Message cannot be empty.', 'error'); return; }
+    try {
+      await apiFetch('/slack/send/channel', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ channel_id: slackSelChannelId, message: msg }) });
+      document.getElementById('slack-ch-message').value = '';
+      toast('Message sent to #' + slackSelChannelName + '!', 'success');
+    } catch(e) { toast(e.message, 'error'); }
+  }
+
+  async function sendSlackDM() {
+    if (!slackSelUserId) { toast('Please select a person first.', 'error'); return; }
+    const msg = document.getElementById('slack-dm-message').value.trim();
+    if (!msg) { toast('Message cannot be empty.', 'error'); return; }
+    try {
+      await apiFetch('/slack/send/dm', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ user_id: slackSelUserId, message: msg }) });
+      document.getElementById('slack-dm-message').value = '';
+      toast('DM sent to ' + slackSelUserName + '!', 'success');
+    } catch(e) { toast(e.message, 'error'); }
+  }
+
+  async function saveSlackToken() {
+    const token = document.getElementById('slack-token-input').value.trim();
+    if (!token.startsWith('xoxb-')) { toast('Token must start with xoxb-', 'error'); return; }
+    try {
+      const info = await apiFetch('/slack/setup', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ token }) });
+      toast('Connected to ' + info.team + '!', 'success');
+      document.getElementById('slack-token-input').value = '';
+      updateSlackSetupUI(info);
+      setSlackTab('channel', document.querySelector('#page-slack .tab'));
+      loadSlackPage();
+    } catch(e) { toast(e.message, 'error'); }
+  }
+
+  async function slackDisconnect() {
+    try {
+      await apiFetch('/slack/setup', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ token: '' }) });
+    } catch(e) { /* ignore */ }
+    updateSlackSetupUI(null);
+    document.getElementById('slack-not-configured-ch').style.display = 'block';
+    document.getElementById('slack-channel-form').style.display = 'none';
+    document.getElementById('slack-ch-loading').style.display = 'none';
+    document.getElementById('slack-not-configured-dm').style.display = 'block';
+    document.getElementById('slack-dm-form').style.display = 'none';
+    toast('Disconnected from Slack.', 'success');
+  }
+
+  function updateSlackSetupUI(info) {
+    if (info && info.team) {
+      document.getElementById('slack-setup-connected').style.display = 'block';
+      document.getElementById('slack-setup-form').style.display = 'none';
+      document.getElementById('slack-workspace-name').textContent = info.team;
+      document.getElementById('slack-bot-name').textContent = info.user;
+    } else {
+      document.getElementById('slack-setup-connected').style.display = 'none';
+      document.getElementById('slack-setup-form').style.display = 'block';
+    }
+  }
+
+  function setSlackTab(tab, el) {
+    ['channel','dm','setup'].forEach(t => {
+      document.getElementById('slack-tab-' + t).style.display = t === tab ? 'block' : 'none';
+    });
+    document.querySelectorAll('#page-slack .tab').forEach(t => t.classList.remove('active'));
+    el.classList.add('active');
+    if (tab === 'setup') {
+      apiFetch('/slack/status').then(s => updateSlackSetupUI(s.configured ? s : null)).catch(() => {});
+    }
+  }
+
 
   // ── Greeting ───────────────────────────────────────────────
   function setGreeting() {
